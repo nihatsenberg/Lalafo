@@ -1,0 +1,7 @@
+        {
+            "delay": 2,
+            "page_limit": 5,
+            "cache_enabled" : true,
+            "read_timeout": 10,
+            "connect_timeout" : 10
+        }
