@@ -1,32 +1,59 @@
+import re
+import logging
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
-raw_price = "Â£51.77"
-cleaned = raw_price.replace("Â", "").replace("£", "").replace(",", "").strip()
+logger = logging.getLogger(__name__)
 
-try:
-    if cleaned == "":
-        price_decimal = None
-    else:
-        price_decimal = Decimal(cleaned).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-except InvalidOperation:
-    price_decimal = None
+# Məhsul məlumatlarının standart sahələri
+PRODUCT_FIELDS = [
+    "key",
+    "source",
+    "title",
+    "category",
+    "price",
+    "currency",
+    "price_azn",
+    "rating",
+    "in_stock",
+    "stock",
+    "upc",
+    "url",
+    "image_url",
+    "first_seen",
+    "last_seen",
+    "last_changed"
+]
 
-print(price_decimal)
-source = "books"
-source = str(source).strip().lower()
-raw_id=1
 
-try:
-    clean_id = int(str(raw_id).strip())
-except (ValueError, TypeError):
-    clean_id = None
+# 1. Qiyməti təmizləmək
+def clean_price(price):
+    if price is None:
+        raise ValueError("Price is missing")
 
-if clean_id is None:
-    product_id = None
-elif source == "books":
-    product_id = f"BK-{clean_id}"
-elif source == "dummyjson":
-    product_id = f"API-{clean_id}"
-else:
-    product_id = f"SD-{clean_id}"
-print(product_id)
+    price = str(price).strip()
+
+    # Səhv kodlaşdırılmış valyuta işarəsini düzəltmək
+    price = price.replace("Â£", "£")
+    price = price.replace("£", "")
+    price = price.replace("$", "")
+    price = price.replace("€", "")
+    price = price.replace(",", "").strip()
+
+    match = re.search(r"\d+(?:\.\d+)?", price)
+
+    if not match:
+        raise ValueError(f"Invalid price: {price}")
+
+    try:
+        amount = Decimal(match.group())
+    except InvalidOperation:
+        raise ValueError("Price must be numeric")
+
+    if amount < 0:
+        raise ValueError("Price cannot be negative")
+
+    return amount.quantize(
+        Decimal("0.01"),
+        rounding=ROUND_HALF_UP
+    )
+
