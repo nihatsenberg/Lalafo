@@ -150,5 +150,135 @@ def to_azn(price, currency, rates):
         Decimal("0.01"),
         rounding=ROUND_HALF_UP
     )
+    
+
+# 6. API endiriminin faizini hesablamaq
+def calculate_discount(price, original_price):
+    price = Decimal(str(clean_price(price)))
+    original_price = Decimal(str(clean_price(original_price)))
+
+    if original_price <= 0:
+        return None
+
+    if price > original_price:
+        return None
+
+    discount = (
+        (original_price - price)
+        / original_price
+    ) * 100
+
+    return discount.quantize(
+        Decimal("0.01"),
+        rounding=ROUND_HALF_UP
+    )
+
+
+# 7. Məhsul məlumatlarını vahid formata salmaq
+def clean_product(raw, source, key, config, existing=None):
+
+    try:
+        if not isinstance(raw, dict):
+            raise ValueError("Product data must be a dictionary")
+
+        title = str(raw.get("title") or "").strip()
+
+        if not title:
+            raise ValueError("Product title is missing")
+
+        currency = str(
+            raw.get("currency") or
+            ("GBP" if source == "books" else "USD")
+        ).upper()
+
+        price = clean_price(raw.get("price"))
+
+        rates = config.get("currency_rates_to_azn", {})
+
+        price_azn = to_azn(price, currency, rates)
+
+        rating_value = raw.get("rating")
+
+        rating = (
+            clean_rating(rating_value)
+            if rating_value not in (None, "")
+            else None
+        )
+
+        stock_value = raw.get("stock")
+
+        if stock_value is None:
+            stock_value = raw.get("availability")
+
+        stock = extract_stock(stock_value)
+
+        if "in_stock" in raw:
+            in_stock = bool(raw["in_stock"])
+        elif stock is not None:
+            in_stock = stock > 0
+        else:
+            in_stock = (
+                "in stock" in str(raw.get("availability", "")).lower()
+                and "out of stock" not in str(
+                    raw.get("availability", "")
+                ).lower()
+            )
+
+        # Tarix məlumatları
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc).isoformat(
+            timespec="seconds"
+        )
+
+        if existing:
+            first_seen = existing.get("first_seen", now)
+            old_price = str(existing.get("price", ""))
+
+            last_changed = (
+                now if old_price != str(price)
+                else existing.get("last_changed", now)
+            )
+        else:
+            first_seen = now
+            last_changed = now
+
+        product = {
+            "key": key,
+            "source": source,
+            "title": title,
+            "category": str(
+                raw.get("category") or "Uncategorized"
+            ),
+            "price": str(price),
+            "currency": currency,
+            "price_azn": str(price_azn),
+            "rating": rating,
+            "in_stock": in_stock,
+            "stock": stock,
+            "upc": str(raw.get("upc") or ""),
+            "url": str(raw.get("url") or ""),
+            "image_url": str(raw.get("image_url") or ""),
+            "first_seen": first_seen,
+            "last_seen": now,
+            "last_changed": last_changed
+        }
+
+        return {
+            field: product[field]
+            for field in PRODUCT_FIELDS
+        }
+
+    except (ValueError, TypeError, InvalidOperation, KeyError) as error:
+
+        logger.warning(
+            "Rejected product %s: %s",
+            key,
+            error
+        )
+
+        print(f"[REJECTED] {key}: {error}")
+
+        return None
 
 
