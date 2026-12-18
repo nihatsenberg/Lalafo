@@ -117,5 +117,38 @@ def extract_stock(availability):
         return 0
 
     return None
+    
+
+# 4. Stok vəziyyətini yoxlamaq
+def check_stock(stock):
+    if stock is None:
+        return False
+
+    return stock > 0
+
+
+# 5. Qiyməti AZN-ə çevirmək
+def to_azn(price, currency, rates):
+    price = Decimal(str(clean_price(price)))
+    currency = str(currency).upper()
+
+    rate = rates.get(currency)
+
+    if rate is None:
+        raise ValueError(
+            f"Currency rate not found: {currency}"
+        )
+
+    rate = Decimal(str(rate))
+
+    if rate <= 0:
+        raise ValueError("Currency rate must be positive")
+
+    result = price * rate
+
+    return result.quantize(
+        Decimal("0.01"),
+        rounding=ROUND_HALF_UP
+    )
 
 
