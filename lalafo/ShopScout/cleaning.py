@@ -56,4 +56,41 @@ def clean_price(price):
         Decimal("0.01"),
         rounding=ROUND_HALF_UP
     )
+    
+
+# 2. Reytinqi rəqəmə çevirmək
+def clean_rating(rating):
+    ratings = {
+        "One": 1,
+        "Two": 2,
+        "Three": 3,
+        "Four": 4,
+        "Five": 5
+    }
+
+    if rating is None:
+        return None
+
+    if isinstance(rating, (int, float)):
+        value = int(rating)
+        if 1 <= value <= 5:
+            return value
+        raise ValueError("Rating must be between 1 and 5")
+
+    rating = str(rating).strip()
+
+    # HTML class: star-rating Three
+    for word, number in ratings.items():
+        if word.lower() in rating.lower().split():
+            return number
+
+    try:
+        value = int(rating)
+        if 1 <= value <= 5:
+            return value
+    except ValueError:
+        pass
+
+    raise ValueError(f"Invalid rating: {rating}")
+
 
