@@ -92,5 +92,30 @@ def clean_rating(rating):
         pass
 
     raise ValueError(f"Invalid rating: {rating}")
+    
+
+# 3. Stok sayını müəyyən etmək
+def extract_stock(availability):
+    if availability is None:
+        return None
+
+    if isinstance(availability, int):
+        return max(0, availability)
+
+    text = str(availability).strip()
+
+    match = re.search(
+        r"\((\d+)\s+available\)",
+        text,
+        re.IGNORECASE
+    )
+
+    if match:
+        return int(match.group(1))
+
+    if "out of stock" in text.lower():
+        return 0
+
+    return None
 
 
