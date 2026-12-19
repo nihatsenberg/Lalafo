@@ -83,3 +83,57 @@ def parse_card(card, page_url):
         "url": product_url,
         "image_url": image_url,
     }
+def scrape_catalogue(page_limit=None):
+    products = storage.load_json(PRODUCTS_FILE, {})
+    url = START_URL
+    pages_done = 0
+
+    while url is not None:
+        if page_limit is not None and pages_done >= page_limit:
+            break
+
+        html = get_page(url)
+        if html is None:
+            print("Stopped. Data collected so far is kept.")
+            break
+
+        soup = BeautifulSoup(html, "html.parser")
+        cards = soup.select("article.product_pod")
+        skipped = 0
+
+        for card in cards:
+            try:
+                book = parse_card(card, url)
+            except ValueError as error:
+                print(f"Skipped: {error}")
+                skipped += 1
+                continue
+
+            now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            if book["key"] in products:                  
+                old = products[book["key"]]
+                if old["price"] != book["price"]:
+                    old["last_changed"] = now
+                old.update(book)
+                old["last_seen"] = now
+            else:                                        
+                book["first_seen"] = now
+                book["last_seen"] = now
+                book["last_changed"] = now
+                products[book["key"]] = book
+
+        
+        if cards and skipped > len(cards) / 2:
+            print("Page structure may have changed. Check the selectors.")
+            break
+
+        pages_done += 1
+        print(f"[{pages_done}] {len(cards) - skipped} books")
+        storage.save_json(PRODUCTS_FILE, products)       
+        next_link = soup.select_one("li.next > a")
+        if next_link is None:
+            url = None
+        else:
+            url = urljoin(url, next_link["href"])
+
+    print(f"Finished: {pages_done} pages, {len(products)} books in total")
