@@ -177,3 +177,22 @@ def scrape_details(key):
 
     storage.save_json(PRODUCTS_FILE, products)
     print(f"Saved details for {key}")
+if __name__ == "__main__":
+    while True:
+        print("\n1. Scrape catalogue\n2. Scrape details of one book\n0. Exit")
+        choice = input("Select: ").strip()
+
+        if choice == "1":
+            text = input("How many pages? (Enter = all): ").strip()
+            if text == "":
+                scrape_catalogue()
+            elif text.isdigit() and int(text) > 0:
+                scrape_catalogue(int(text))
+            else:
+                print("Please enter a positive number.")
+        elif choice == "2":
+            scrape_details(input("Book key (e.g. BK-1000): ").strip().upper())
+        elif choice == "0":
+            break
+        else:
+            print("Please enter 0, 1 or 2.")
