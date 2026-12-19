@@ -137,3 +137,43 @@ def scrape_catalogue(page_limit=None):
             url = urljoin(url, next_link["href"])
 
     print(f"Finished: {pages_done} pages, {len(products)} books in total")
+def scrape_details(key):
+    products = storage.load_json(PRODUCTS_FILE, {})
+    if key not in products:
+        print(f"{key} not found. Scrape the catalogue first.")
+        return
+
+    html = get_page(products[key]["url"])
+    if html is None:
+        return
+    soup = BeautifulSoup(html, "html.parser")
+
+    table = {}
+    for row in soup.select("table.table-striped tr"):
+        table[row.th.text.strip()] = row.td.text.strip()
+
+    
+    stock = 0
+    match = re.search(r"\((\d+) available\)", table.get("Availability", ""))
+    if match:
+        stock = int(match.group(1))
+
+    
+    crumbs = soup.select("ul.breadcrumb li")
+    category = crumbs[2].text.strip() if len(crumbs) > 2 else ""
+
+    
+    description = ""
+    box = soup.select_one("div#product_description")
+    if box and box.find_next_sibling("p"):
+        description = box.find_next_sibling("p").text.strip()
+
+    book = products[key]
+    book["upc"] = table.get("UPC", "")
+    book["category"] = category
+    book["stock"] = stock
+    book["reviews"] = int(table.get("Number of reviews", 0))
+    book["description"] = description
+
+    storage.save_json(PRODUCTS_FILE, products)
+    print(f"Saved details for {key}")
