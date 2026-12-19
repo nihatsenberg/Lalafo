@@ -38,3 +38,48 @@ def get_page(url):
         time.sleep(2 ** (attempt - 1))              
     print(f"Giving up: {url}")
     return None
+def parse_card(card, page_url):
+    link = card.select_one("h3 a")
+    if link is None:
+        raise ValueError("Title is missing")
+    title = link["title"].strip()
+
+    product_url = urljoin(page_url, link["href"])
+
+    
+    match = re.search(r"_(\d+)/index\.html", product_url)
+    if match is None:
+        raise ValueError("Key not found")
+    key = "BK-" + match.group(1)
+
+    
+    price_tag = card.select_one("p.price_color")
+    if price_tag is None:
+        raise ValueError(f"{key}: price is missing")
+    price = clean_price(price_tag.text)
+
+    
+    rating_tag = card.select_one("p.star-rating")
+    if rating_tag is None or rating_tag["class"][1] not in RATINGS:
+        raise ValueError(f"{key}: bad rating")
+    rating = RATINGS[rating_tag["class"][1]]
+
+    
+    stock_tag = card.select_one("p.availability")
+    in_stock = stock_tag is not None and "In stock" in stock_tag.text
+
+    
+    image = card.select_one("img")
+    image_url = urljoin(page_url, image["src"]) if image else ""
+
+    return {
+        "key": key,
+        "source": "books",
+        "title": title,
+        "price": str(price),
+        "currency": "GBP",
+        "rating": rating,
+        "in_stock": in_stock,
+        "url": product_url,
+        "image_url": image_url,
+    }
